@@ -4,7 +4,7 @@
 
 Quick Spotify brings the full Spotify experience into a fast, native Quickshell + Rust application using **~60 MB of RAM** instead of **~950 MB** for the Chromium-based desktop client. Adapted from [stappmus/Omarchy-Spotify](https://github.com/stappmus/Omarchy-Spotify), Quick Spotify decouples the UI from Omarchy so it runs cleanly on **Arch / CachyOS, Fedora, NixOS, Debian / Ubuntu, and openSUSE** alongside **Noctalia, Waybar, Hyprland, Sway, Niri, KDE, or GNOME**—while preserving 100% compatibility with `omarchy plugin add`.
 
-Requires a personal **Spotify Premium** account. Browsing, search, library management, and controlling external Spotify Connect devices require **no Developer Client ID or API keys**; for **local audio playback on this computer** (when Spotify blocks legacy `librespot` audio keys), Quick Spotify includes built-in setup for a free personal [Spotify Soloist API key](https://developer.spotify.com/documentation/soloist).
+Requires a personal **Spotify Premium** account. Browsing, search, library management, and controlling external Spotify Connect devices require no API keys; **local audio playback on this computer requires [Spotify Soloist](https://developer.spotify.com/documentation/soloist)** (with a free personal Soloist API key), because Spotify retired legacy `librespot` / `spotifyd` eSDK v1 audio decryption keys (`error audio key 0 1`).
 
 ![Vietnam War Music playlist in Quick Spotify](docs/screenshots/vietnam-war-playlist.png)
 
@@ -16,8 +16,8 @@ Requires a personal **Spotify Premium** account. Browsing, search, library manag
 - **Dual-Mode Architecture**:
   - **Standalone Linux Mode (`quick-spotify`)**: Runs independently with bundled MIT `Commons`/`Ui` QML components, multi-monitor mini-player dropdown, full 980×720 window (`QS_APP_ID=quick-spotify`), and CLI IPC (`quick-spotify toggle | mini | play-pause | status`).
   - **Omarchy 4 Plugin Mode**: Retains `manifest.json` and root QML entrypoints with zero symlinks, passing `omarchy plugin validate` out of the box.
-- **Built-in Managed Spotify Soloist Support (Lossless + Audio-Key Fix)**:
-  - In-app and CLI (`quick-spotify setup-soloist`) setup for [Spotify Soloist](https://developer.spotify.com/documentation/soloist) when Spotify rejects legacy `librespot` eSDK v1 audio keys (`error audio key 0 1`).
+- **Built-in Managed Spotify Soloist Support (Required for Local Playback + Lossless)**:
+  - In-app and CLI (`quick-spotify setup-soloist`) setup for [Spotify Soloist](https://developer.spotify.com/documentation/soloist), required for local audio playback now that Spotify has retired legacy `librespot` / `spotifyd` eSDK v1 audio keys (`error audio key 0 1`).
   - Auto-downloads `soloist`, manages it on demand via `systemd --user` (`quick-spotify-soloist.service`), streams live playback state over `soloist ctl trace`, and executes transport/volume controls directly via `soloist ctl` (0ms latency, zero Web API rate limits).
   - Ships a lightweight **Soloist → MPRIS2 D-Bus bridge** (`org.mpris.MediaPlayer2.quick_spotify`) so **Noctalia Media, lock screens, Waybar, GNOME/KDE applets, and `XF86Audio*` media keys** see live artwork, metadata, progress, and controls even when the Quick Spotify window is closed.
 - **Live Dynamic Theming**: Watches `~/.config/quick-spotify/colors.toml` (with automatic fallback to `~/.local/state/omarchy/current/theme/colors.toml`) for live hot-reload from **Noctalia**, **Matugen**, **Wallust**, **Pywal**, or **Omarchy**.
@@ -68,9 +68,11 @@ omarchy plugin add https://github.com/JValdivia23/Quick-Spotify.git --enable
 
 ---
 
-## Local Playback with Spotify Soloist (Recommended)
+## Local Playback with Spotify Soloist (Required for Local Audio)
 
-If playing a track on the built-in `librespot` receiver fails with *"Spotify did not provide the audio key required to play this track on this computer"*, switch to Spotify's official **Soloist** receiver right inside Quick Spotify:
+> **Note:** Legacy `librespot` / `spotifyd` local playback receivers no longer work because Spotify phased out eSDK v1 audio keys (`error audio key 0 1`). The Rust backend (`omarchy-spotify-backend`) is still used for native login, library browsing, search, and Spotify Connect control, while **Spotify Soloist** handles local audio playback on this computer.
+
+Set up Spotify Soloist right inside Quick Spotify:
 
 1. Open **Settings → Spotify Soloist** (or run `quick-spotify setup-soloist`).
 2. Click **1. Get Soloist API Key** (`https://developer.spotify.com/documentation/soloist`), paste your key, and click **2. Save & Activate**. Quick Spotify downloads `soloist`, stores the key privately (`~/.local/share/soloist/credentials/api_key`, `0600`), disables the legacy `librespot` receiver, and starts `quick-spotify-soloist.service` + the MPRIS2 bridge.
