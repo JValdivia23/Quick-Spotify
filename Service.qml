@@ -4383,7 +4383,8 @@ Item {
     id: idleTimer
     interval: 60000
     repeat: true
-    running: Api.idleShutdownShouldRun(root.daemon.running || root.soloist.running, root.hasMedia,
+    running: Api.idleShutdownShouldRun(root.daemon.running || root.soloist.running,
+      root.hasMedia || root.soloist.activeDevice,
       root.uiVisible, root.idleShutdownMinutes)
     onTriggered: {
       if (Date.now() - root.lastActivityAt >= root.idleShutdownMinutes * 60000)
@@ -4462,11 +4463,16 @@ Item {
     id: soloistManager
     pluginDir: root.pluginDir
     deviceName: root.deviceName
+    onRunningChanged: {
+      if (running) root.noteActivity()
+    }
     onPlaybackUpdated: payload => {
+      root.noteActivity()
       if (root.soloistReceiverEnabled)
         root.applyPlaybackState(payload)
     }
     onActiveDeviceChanged: {
+      if (activeDevice) root.noteActivity()
       if (!activeDevice && root.auth.loggedIn && !root.remotePlaybackLoading)
         root.loadPlaybackState()
     }
