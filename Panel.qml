@@ -59,7 +59,7 @@ Item {
 
   property string draftClientId: ""
   property string draftDeviceName: "Quick Spotify"
-  property bool draftBuiltInReceiver: true
+  property bool draftBuiltInReceiver: false
   property bool draftSoloistReceiver: false
   property string draftSoloistApiKey: ""
   property string draftIdleMinutes: "15"
@@ -330,6 +330,14 @@ Item {
 
   function playbackStatusText() {
     if (!service) return "Playback is unavailable"
+    if (service.soloistReceiverEnabled) {
+      if (!service.soloist.keyConfigured) return "Spotify Soloist needs an API key in Settings"
+      if (service.soloist.running && service.soloist.loggedIn) return "Active via Spotify Soloist"
+      if (service.soloist.running) return "Spotify Soloist running — finish one-time pairing in Settings"
+      return "Ready via Spotify Soloist"
+    }
+    if (!service.builtInReceiverEnabled)
+      return "Local receiver off — enable Spotify Soloist in Settings"
     if (!service.daemon.requirementsChecked) return "Checking playback support…"
     if (service.daemon.setupBusy) return "Preparing playback on this computer…"
     if (!service.daemon.playbackReady) return "A quick one-time setup is needed"
@@ -5955,8 +5963,8 @@ Item {
             text: "Stop playback on this computer"
             iconText: "󰓛"
             foreground: root.foreground
-            visible: root.service && root.service.daemon.running
-            enabled: root.service && !root.service.daemon.busy
+            visible: root.service && root.service.localReceiverRunning
+            enabled: root.service && !root.service.localReceiverBusy
             onClicked: root.service.stopEngine()
           }
 
@@ -5965,8 +5973,9 @@ Item {
             iconText: "󰓃"
             foreground: root.foreground
             visible: root.service && root.service.fullyConnected
-              && !root.service.daemon.running
-            enabled: root.service && !root.service.daemon.busy
+              && !root.service.localReceiverRunning
+              && root.service.localReceiverConfigured
+            enabled: root.service && !root.service.localReceiverBusy
             onClicked: if (root.service) root.service.startEngine()
           }
 

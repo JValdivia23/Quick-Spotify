@@ -30,7 +30,7 @@
     "defaultSection": "left",
     "defaults": {
       "deviceName": "Quick Spotify",
-      "builtInReceiver": "On",
+      "builtInReceiver": "Off",
       "soloistReceiver": "Off",
       "idleShutdownMinutes": 15,
       "showMiniPlayer": "On",
@@ -64,8 +64,8 @@
           "On",
           "Off"
         ],
-        "defaultValue": "On",
-        "description": "Turn off to stop Quick Spotify from auto-starting its built-in librespot receiver (for example, when using Spotify Soloist or external Connect speakers)."
+        "defaultValue": "Off",
+        "description": "Legacy librespot receiver (off by default because Spotify retired eSDK v1 audio keys). Use Spotify Soloist or external Connect speakers instead."
       },
       {
         "key": "soloistReceiver",

@@ -20,7 +20,7 @@ ShellRoot {
   property var settingsEntry: ({
     id: "quickshell.spotify",
     deviceName: "Quick Spotify",
-    builtInReceiver: "On",
+    builtInReceiver: "Off",
     soloistReceiver: "Off",
     idleShutdownMinutes: 15,
     showMiniPlayer: "On",

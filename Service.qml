@@ -30,6 +30,13 @@ Item {
       ? decodeURIComponent(url.slice(7)).replace(/\/$/, "") : ""
   }
   readonly property string homeDirectory: Quickshell.env("HOME") || ""
+  readonly property string configHome: {
+    var explicit = String(Quickshell.env("XDG_CONFIG_HOME") || "").trim()
+    if (explicit) return explicit
+    return homeDirectory ? homeDirectory + "/.config" : ".config"
+  }
+  readonly property string hostShellConfigPath: configHome + "/omarchy/shell.json"
+  property var hostShellConfig: null
   readonly property string stateHome: {
     var explicit = String(Quickshell.env("XDG_STATE_HOME") || "").trim()
     if (explicit) return explicit
@@ -40,7 +47,7 @@ Item {
 
   readonly property var defaultSettingValues: ({
     deviceName: "Omarchy Spotify",
-    builtInReceiver: "On",
+    builtInReceiver: "Off",
     soloistReceiver: "Off",
     idleShutdownMinutes: 15,
     showMiniPlayer: "On",
@@ -63,8 +70,14 @@ Item {
   property bool settingsReady: false
 
   readonly property string deviceName: String(settings.deviceName || "Omarchy Spotify").trim() || "Omarchy Spotify"
-  readonly property bool builtInReceiverEnabled: String(settings.builtInReceiver || "On") !== "Off"
+  readonly property bool builtInReceiverEnabled: String(settings.builtInReceiver || "Off") === "On"
   readonly property bool soloistReceiverEnabled: String(settings.soloistReceiver || "Off") === "On"
+  readonly property bool localReceiverRunning: (soloistReceiverEnabled && soloistManager.running)
+    || (builtInReceiverEnabled && daemonManager.running)
+  readonly property bool localReceiverBusy: (soloistReceiverEnabled && soloistManager.busy)
+    || (builtInReceiverEnabled && daemonManager.busy)
+  readonly property bool localReceiverConfigured: (soloistReceiverEnabled && soloistManager.keyConfigured)
+    || builtInReceiverEnabled
   onBuiltInReceiverEnabledChanged: {
     if (!builtInReceiverEnabled) {
       localDeviceId = ""
@@ -547,7 +560,7 @@ Item {
       if (source[key] !== undefined) next[key] = source[key]
     }
     next.deviceName = String(next.deviceName || "Omarchy Spotify").trim() || "Omarchy Spotify"
-    next.builtInReceiver = String(next.builtInReceiver || "On") === "Off" ? "Off" : "On"
+    next.builtInReceiver = String(next.builtInReceiver || "Off") === "On" ? "On" : "Off"
     next.soloistReceiver = String(next.soloistReceiver || "Off") === "On" ? "On" : "Off"
     next.idleShutdownMinutes = Math.max(0, Math.min(1440,
       Math.floor(Number(next.idleShutdownMinutes) || 0)))
@@ -697,9 +710,7 @@ Item {
     else if (pluginHasKeys) stripPluginSessionKeys()
   }
 
-  function configuredEntry() {
-    var config = shell && shell.shellConfig ? shell.shellConfig
-      : (shell && shell.barConfig ? { bar: shell.barConfig } : null)
+  function entryInConfig(config) {
     if (!config) return null
     var layout = config.bar && config.bar.layout ? config.bar.layout : null
     var sections = layout ? Object.keys(layout) : []
@@ -713,6 +724,24 @@ Item {
     var plugins = Array.isArray(config.plugins) ? config.plugins : []
     for (var p = 0; p < plugins.length; p++)
       if (plugins[p] && String(plugins[p].id || "") === pluginId) return plugins[p]
+    return null
+  }
+
+  function applyHostShellConfig(rawText) {
+    var parsed = Api.parseJson(rawText, null)
+    hostShellConfig = parsed && typeof parsed === "object" ? parsed : null
+    syncSettings()
+  }
+
+  function configuredEntry() {
+    var config = shell && shell.shellConfig ? shell.shellConfig
+      : (shell && shell.barConfig ? { bar: shell.barConfig } : null)
+    var entry = entryInConfig(config)
+    if (entry) return entry
+    // Omarchy's PluginShellApi exposes barConfig (config.bar) but not shellConfig
+    // (config.plugins). Fall back to ~/.config/omarchy/shell.json when this plugin
+    // is configured only under plugins[] (for example when another bar widget is used).
+    if (hostShellConfig) return entryInConfig(hostShellConfig)
     return null
   }
 
@@ -3146,7 +3175,8 @@ Item {
         }
         return
       }
-      if (!devicesLoaded && !devicesLoading) {
+      if ((!devicesLoaded || (soloistReceiverEnabled && soloistManager.keyConfigured))
+          && !devicesLoading) {
         if (soloistReceiverEnabled && soloistManager.keyConfigured && !soloistManager.running)
           soloistManager.start()
         if (soloistReceiverEnabled && soloistManager.loggedIn)
@@ -3786,6 +3816,22 @@ Item {
   function startEngine() {
     localPlaybackStopped = false
     noteActivity()
+    if (soloistReceiverEnabled) {
+      if (!soloistManager.keyConfigured) {
+        fail("Configure Spotify Soloist in Settings to play on this computer")
+        return
+      }
+      localActivationRequested = true
+      if (!soloistManager.running && !soloistManager.busy) soloistManager.start()
+      if (soloistManager.loggedIn) soloistManager.activateLocal()
+      soloistDiscoveryTimer.restart()
+      loadDevices(null, undefined, true)
+      return
+    }
+    if (!builtInReceiverEnabled) {
+      fail("Enable Spotify Soloist in Settings to play on this computer")
+      return
+    }
     localActivationRequested = true
     deviceProbeAttempts = 0
     daemonManager.start(true)
@@ -4181,6 +4227,16 @@ Item {
     interval: 200
     repeat: false
     onTriggered: root.flushSessionFile()
+  }
+
+  FileView {
+    id: hostShellConfigFile
+    path: root.shell && !root.shell.shellConfig ? root.hostShellConfigPath : ""
+    watchChanges: path !== ""
+    printErrors: false
+    onLoaded: root.applyHostShellConfig(text())
+    onFileChanged: reload()
+    onLoadFailed: root.hostShellConfig = null
   }
 
   FileView {
