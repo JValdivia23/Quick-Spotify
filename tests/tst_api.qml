@@ -1009,6 +1009,10 @@ TestCase {
     compare(JSON.stringify(Api.playbackBody(rows[1], rows, "")), JSON.stringify({
       uris: ["spotify:track:b", "spotify:track:c", "spotify:track:a"]
     }))
+    compare(JSON.stringify(Api.playbackBody(rows[1], rows, "spotify:user:alice:collection")), JSON.stringify({
+      context_uri: "spotify:user:alice:collection",
+      offset: { uri: "spotify:track:b" }
+    }))
     rows[1].playlistPosition = 7
     compare(JSON.stringify(Api.playbackBody(rows[1], rows, "spotify:playlist:list")),
       JSON.stringify({

@@ -2198,6 +2198,9 @@ function playbackBody(item, sourceItems, contextUri) {
       ? { context_uri: sourceContext, offset: { position: contextPosition } }
       : { context_uri: sourceContext, offset: { uri: itemUri } }
   }
+  if (/^spotify:user:[^:]+:collection$/.test(sourceContext)) {
+    return { context_uri: sourceContext, offset: { uri: itemUri } }
+  }
 
   // A lone URI creates a one-track Spotify playback context. That makes Next
   // reach the end immediately, so carry the visible list into playback. Start

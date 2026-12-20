@@ -415,7 +415,21 @@ fn play_command(body: Option<&Value>) -> Option<Value> {
             .filter_map(Value::as_str)
             .map(|uri| json!({ "uri": uri }))
             .collect();
-        json!({ "uri": "", "url": "", "metadata": {}, "pages": [{ "tracks": tracks }] })
+        let anchor_uri = offset["uri"]
+            .as_str()
+            .or_else(|| {
+                offset["position"]
+                    .as_u64()
+                    .and_then(|pos| tracks.get(pos as usize))
+                    .and_then(|track| track["uri"].as_str())
+            })
+            .or_else(|| tracks.first().and_then(|track| track["uri"].as_str()))?;
+        json!({
+            "uri": anchor_uri,
+            "url": format!("context://{anchor_uri}"),
+            "metadata": {},
+            "pages": [{ "page_url": "", "next_page_url": "", "tracks": tracks }],
+        })
     };
     Some(json!({
       "endpoint": "play",
@@ -604,6 +618,8 @@ mod tests {
           "offset": { "position": 1 },
         })))
         .unwrap();
+        assert_eq!(list["context"]["uri"], "spotify:track:b");
+        assert_eq!(list["context"]["url"], "context://spotify:track:b");
         assert_eq!(
             list["context"]["pages"][0]["tracks"][1]["uri"],
             "spotify:track:b"

@@ -5570,6 +5570,8 @@ Item {
           height: Math.max(40, parent.height - libraryTypes.height - parent.spacing)
           service: root.service
           sourceItems: root.service ? root.service.libraryItems(root.libraryType) : []
+          contextUri: root.libraryType === "tracks" && root.service && root.service.currentUserId
+            ? ("spotify:user:" + root.service.currentUserId + ":collection") : ""
           filterText: root.libraryFilter
           sortKey: root.librarySort
           showFilter: false
