@@ -3206,7 +3206,7 @@ Item {
               root.sendPendingPlayback(remoteTarget.id)
             return
           }
-          if (root.soloistReceiverEnabled && root.soloistManager.running && !root.soloistManager.loggedIn)
+          if (root.soloistReceiverEnabled && soloistManager.running && !soloistManager.loggedIn)
             root.fail("Finish one-time Soloist pairing: select '" + root.deviceName + "' once in official Spotify app (see Settings)")
           else
             root.fail("No Spotify Connect device available. Select one in Devices.")
@@ -4517,8 +4517,8 @@ Item {
     interval: 1200
     repeat: false
     onTriggered: {
-      if (!root.soloistReceiverEnabled || !root.soloistManager.running || !root.soloistManager.loggedIn) return
-      root.soloistManager.activateLocal()
+      if (!root.soloistReceiverEnabled || !soloistManager.running || !soloistManager.loggedIn) return
+      soloistManager.activateLocal()
       spotifyConnectManager.refresh()
       root.loadDevices(function() {
         var candidate = root.findSoloistCandidate()
