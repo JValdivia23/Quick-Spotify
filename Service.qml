@@ -89,7 +89,8 @@ Item {
   onSoloistReceiverEnabledChanged: {
     if (!soloistReceiverEnabled) {
       if (soloistManager.running) soloistManager.stop()
-    } else if (uiVisible && soloistManager.keyConfigured) {
+    } else if (uiVisible) {
+      localPlaybackStopped = false
       ensureVisibleSoloistReceiver()
     }
   }
@@ -1010,12 +1011,23 @@ Item {
   }
 
   function ensureVisibleSoloistReceiver() {
-    if (!soloistReceiverEnabled || !soloistManager.keyConfigured || localPlaybackStopped)
+    if (!soloistReceiverEnabled || localPlaybackStopped)
       return
-    if (!soloistManager.running && !soloistManager.busy)
+    if (!soloistManager.statusChecked) {
+      soloistManager.refresh()
+      return
+    }
+    if (!soloistManager.keyConfigured)
+      return
+    if (!soloistManager.running && !soloistManager.busy) {
       soloistManager.start()
-    if (soloistManager.loggedIn)
+      return
+    }
+    if (soloistManager.running && soloistManager.loggedIn) {
+      if (!soloistManager.activeDevice)
+        soloistManager.activateLocal()
       soloistDiscoveryTimer.restart()
+    }
   }
 
   function setupSoloistKey(rawKey, targetName) {
@@ -4063,6 +4075,10 @@ Item {
   onShellChanged: settingsSync.restart()
   onUiVisibleChanged: {
     if (uiVisible) {
+      // Opening the app should automatically wake Soloist even if it was
+      // previously stopped during this shell session.
+      if (soloistReceiverEnabled)
+        localPlaybackStopped = false
       refreshLyricsHostState()
       ensureVisibleLocalReceiver()
       syncCurrentTrackSaved(true)
@@ -4519,8 +4535,24 @@ Item {
     id: soloistManager
     pluginDir: root.pluginDir
     deviceName: root.deviceName
+    onKeyConfiguredChanged: {
+      if (keyConfigured && root.uiVisible && root.soloistReceiverEnabled)
+        root.ensureVisibleSoloistReceiver()
+    }
     onRunningChanged: {
-      if (running) root.noteActivity()
+      if (running) {
+        root.noteActivity()
+        if (root.uiVisible && root.soloistReceiverEnabled && loggedIn) {
+          if (!activeDevice) activateLocal()
+          soloistDiscoveryTimer.restart()
+        }
+      }
+    }
+    onLoggedInChanged: {
+      if (loggedIn && running && root.uiVisible && root.soloistReceiverEnabled) {
+        if (!activeDevice) activateLocal()
+        soloistDiscoveryTimer.restart()
+      }
     }
     onPlaybackUpdated: payload => {
       root.noteActivity()
